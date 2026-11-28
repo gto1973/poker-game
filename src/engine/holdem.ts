@@ -211,6 +211,29 @@ export class HoldemHand {
     };
   }
 
+  /**
+   * The full five-card board: cards actually dealt plus the ones that would
+   * have come next (same deck order, burns included). Only available once the
+   * hand is over, for the "what if" hand review.
+   */
+  fullBoard(): Card[] {
+    if (!this.isComplete) throw new Error('Hand still in progress');
+    const board = [...this.board];
+    let i = 0;
+    while (board.length < 5) {
+      i++; // burn
+      const n = board.length === 0 ? 3 : 1;
+      for (let k = 0; k < n; k++) board.push(this.deck[i++]!);
+    }
+    return board;
+  }
+
+  /** Street on which a player folded, or null. */
+  foldStreet(id: string): Street | null {
+    const e = this.events.find((x) => x.type === 'action' && x.id === id && x.action === 'fold');
+    return e && e.type === 'action' ? e.street : null;
+  }
+
   // ---------------------------------------------------------------- actions
 
   act(action: PlayerAction): void {

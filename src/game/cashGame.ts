@@ -16,6 +16,8 @@ export interface Seat {
   stack: number;
   isHuman: boolean;
   profile?: BotProfile;
+  /** Hand number on which this player sat down (to flag newcomers). */
+  joinedHand?: number;
 }
 
 export interface CashGameConfig {
@@ -77,14 +79,33 @@ export class CashGame {
 
   nameOf = (id: string): string => this.seatOf(id)?.name ?? id;
 
+  /** Bots that went broke are replaced when the next hand starts, so the human can always play. */
   canStartHand(): boolean {
-    return this.seats.filter((s) => s.stack > 0).length >= 2 && this.human.stack > 0;
+    return this.human.stack > 0;
+  }
+
+  /**
+   * Replace bots that went broke. Done at the start of the next hand (not
+   * when the hand ends) so the busted player and their cards stay visible
+   * while the human reviews the result.
+   */
+  private refillSeats(): void {
+    for (let i = 0; i < this.seats.length; i++) {
+      const seat = this.seats[i]!;
+      if (!seat.isHuman && seat.stack <= 0) {
+        this.usedNames.delete(seat.name);
+        const bot = this.newBot();
+        bot.joinedHand = this.handNumber + 1;
+        this.seats[i] = bot;
+      }
+    }
   }
 
   startHand(): HoldemHand {
     if (this.hand && !this.hand.isComplete) throw new Error('Hand in progress');
     if (!this.canStartHand()) throw new Error('Not enough players with chips');
     this.tableNews = [];
+    this.refillSeats();
     const n = this.seats.length;
     // Move the button to the next seat with chips.
     for (let i = 1; i <= n; i++) {
@@ -174,20 +195,16 @@ export class CashGame {
     };
   }
 
-  /** Copy final stacks back to seats and replace broke bots. */
+  /** Copy final stacks back to seats and note who went broke. */
   private settle(): void {
     const result = this.hand!.result!;
     for (const seat of this.seats) {
       const st = result.finalStacks[seat.id];
       if (st !== undefined) seat.stack = st;
     }
-    for (let i = 0; i < this.seats.length; i++) {
-      const seat = this.seats[i]!;
+    for (const seat of this.seats) {
       if (!seat.isHuman && seat.stack <= 0) {
-        this.usedNames.delete(seat.name);
-        const bot = this.newBot();
-        this.seats[i] = bot;
-        this.tableNews.push(`${seat.name} is out of chips. ${bot.name} sits down.`);
+        this.tableNews.push(`${seat.name} is out of chips. A new player will take the seat next hand.`);
       }
     }
   }

@@ -55,8 +55,8 @@ describe('CashGame', () => {
     let injected = 0;
     const startTotal = game.seats.reduce((s, x) => s + x.stack, 0);
     for (let h = 0; h < 2000; h++) {
-      game.startHand();
       const before = game.seats.reduce((s, x) => s + x.stack, 0);
+      game.startHand();
       while (!game.hand!.isComplete) {
         if (game.isHumanTurn()) game.act(decide(game.botView(), PROFILES.shark, game.rng));
         else game.botAct();
@@ -85,5 +85,30 @@ describe('CashGame', () => {
     const rate = (s: string) => stats[s]!.played / stats[s]!.hands;
     expect(rate('Maniac')).toBeGreaterThan(rate('Rock') + 0.2);
     expect(rate('Calling Station')).toBeGreaterThan(rate('Rock'));
+  });
+});
+
+describe('CashGame: busted bots', () => {
+  it('stay in their seat until the next hand starts, then get replaced', () => {
+    const game = new CashGame({ smallBlind: 10, bigBlind: 20, botBuyIn: 2000, humanStack: 100_000, rng: createRng(5) });
+    // Make one bot tiny so it busts quickly.
+    for (let h = 0; h < 500; h++) {
+      game.seats[1]!.stack = Math.min(game.seats[1]!.stack, 30);
+      const victim = game.seats[1]!;
+      game.startHand();
+      while (!game.hand!.isComplete) {
+        if (game.isHumanTurn()) game.act({ type: game.hand!.legalActions().raiseKind ? 'raise' : 'call', amount: game.hand!.legalActions().maxRaiseTo });
+        else game.botAct();
+      }
+      if (victim.stack === 0 && game.hand!.players.some((p) => p.id === victim.id)) {
+        expect(game.seats[1]).toBe(victim); // still seated for the review
+        expect(game.tableNews.join()).toMatch(victim.name);
+        game.startHand();
+        expect(game.seats[1]).not.toBe(victim);
+        expect(game.seats[1]!.joinedHand).toBe(game.handNumber);
+        return;
+      }
+    }
+    throw new Error('bot never busted');
   });
 });

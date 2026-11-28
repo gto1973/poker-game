@@ -186,3 +186,26 @@ describe('HoldemHand: fuzz', () => {
     }
   });
 });
+
+describe('HoldemHand: review helpers', () => {
+  it('fullBoard shows the cards that would have come after a preflop fold', () => {
+    const deck = stackedDeck(['As Ad', 'Kc Kd'], '2h 7c 9s Jd 3c', 0);
+    const h = new HoldemHand({ players: seats(500, 500), buttonIndex: 0, smallBlind: 5, bigBlind: 10, deck });
+    expect(() => h.fullBoard()).toThrow();
+    h.act({ type: 'fold' });
+    expect(h.board).toEqual([]);
+    expect(h.fullBoard()).toEqual(parseCards('2h 7c 9s Jd 3c'));
+    expect(h.foldStreet('p0')).toBe('preflop');
+    expect(h.foldStreet('p1')).toBeNull();
+  });
+
+  it('fullBoard completes a board after a turn fold', () => {
+    const deck = stackedDeck(['As Ad', 'Kc Kd'], '2h 7c 9s Jd 3c', 0);
+    const h = new HoldemHand({ players: seats(500, 500), buttonIndex: 0, smallBlind: 5, bigBlind: 10, deck });
+    play(h, ['p0', { type: 'call' }], ['p1', { type: 'check' }]);
+    play(h, ['p1', { type: 'check' }], ['p0', { type: 'check' }]);
+    play(h, ['p1', { type: 'bet', amount: 20 }], ['p0', { type: 'fold' }]);
+    expect(h.board).toEqual(parseCards('2h 7c 9s Jd'));
+    expect(h.fullBoard()).toEqual(parseCards('2h 7c 9s Jd 3c'));
+  });
+});

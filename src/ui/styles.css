@@ -303,3 +303,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .outs th, .outs td { padding: 5px 4px; border-bottom: 1px solid #1c3329; text-align: left; }
 .outs th { color: var(--muted); font-weight: 600; }
 .outs td:not(:first-child), .outs th:not(:first-child) { text-align: right; white-space: nowrap; }
+
+/* ---------- hand review ---------- */
+
+.seat-hand.unshown { border: 1px dashed rgba(255,255,255,.5); font-style: italic; }
+.new-tag { font-size: 8px; font-weight: 800; background: var(--blue); color: #fff; border-radius: 4px; padding: 0 3px; margin-left: 3px; vertical-align: 1px; }
+.btn-review { flex: 0 0 96px; }
+.review { gap: 8px; }
+.review-wins { font-size: 14px; font-weight: 600; line-height: 1.4; background: rgba(0,0,0,.25); padding: 8px 10px; border-radius: 10px; }
+.review-board { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.review-board .muted { margin-left: 6px; }
+.review-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #1c3329; }
+.review-row.me { background: rgba(242,193,78,.06); border-radius: 8px; padding: 6px 4px; }
+.review-cards { display: flex; gap: 2px; flex: 0 0 auto; }
+.review-main { flex: 1; min-width: 0; }
+.review-name { font-size: 13px; font-weight: 700; }
+.review-hand { font-size: 12px; }
+.review-whatif { font-size: 11px; color: var(--muted); }
+.review-whatif.best { color: var(--gold); font-weight: 650; }
+.review-status { font-size: 12px; font-weight: 650; text-align: right; flex: 0 0 auto; max-width: 110px; }
+.review-status.pos { color: var(--green); }
+.review-status.neg { color: var(--red); }
+.modal-backdrop.fullscreen { position: fixed; z-index: 40; }
+.modal-backdrop.fullscreen .sheet { max-height: 88%; padding-bottom: calc(18px + var(--safe-bottom)); }
+.review-hand.best { color: var(--gold); font-weight: 650; }

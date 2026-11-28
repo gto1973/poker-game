@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CashGame, HUMAN_ID, type Seat } from '../game/cashGame';
-import type { HandEvent, HoldemHand, PlayerAction, PlayerState } from '../engine/holdem';
+import type { HoldemHand, PlayerAction, PlayerState } from '../engine/holdem';
+import type { Card } from '../engine/cards';
 import { eventText } from '../game/handLog';
 import type { Settings } from '../storage/storage';
 import { CardView, CardSlot } from './CardView';
@@ -10,6 +11,8 @@ import { coach } from '../coach/coach';
 import { CoachSummary, CoachSheet } from './CoachPanel';
 import { Guide } from './Guide';
 import { handClass } from '../ai/preflop';
+import { HandReview } from './HandReview';
+import { positionsFor } from '../game/positions';
 
 export const CASH_BLINDS = { small: 10, big: 20 };
 export const CASH_BUY_IN = 2000;
@@ -66,12 +69,14 @@ export function CashTable({ startingStack, settings, onHandDone, onRebuy, onLeav
   const [infoSeat, setInfoSeat] = useState<Seat | null>(null);
   const [showCoach, setShowCoach] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showReview, setShowReview] = useState(false);
   const reportedHand = useRef(0);
 
   const deal = () => {
     if (!game.canStartHand()) return;
     game.startHand();
     setShownBoard(0);
+    setShowReview(false);
     bump();
   };
 
@@ -130,8 +135,15 @@ export function CashTable({ startingStack, settings, onHandDone, onRebuy, onLeav
   const positions = game.seatPositions();
   const me = hand?.players.find((p) => p.id === HUMAN_ID);
   const board = hand ? hand.board.slice(0, shownBoard) : [];
-  const shows = new Map<string, Extract<HandEvent, { type: 'show' }>>();
-  if (handOver) for (const e of hand!.events) if (e.type === 'show') shows.set(e.id, e);
+  // At the end of a hand, reveal every player who didn't fold, including a
+  // winner who took the pot without a showdown (learning mode).
+  const shows = new Map<string, { hole: Card[]; description: string; unshown: boolean }>();
+  if (handOver) {
+    for (const e of hand!.events) if (e.type === 'show') shows.set(e.id, { hole: e.hole, description: e.description, unshown: false });
+    for (const p of hand!.players) {
+      if (!p.folded && !shows.has(p.id)) shows.set(p.id, { hole: p.hole, description: heroHandText(p.hole, hand!.board), unshown: true });
+    }
+  }
   const winners = handOver ? hand!.result!.winnings : {};
   const collectedPot = hand ? hand.potTotal - hand.players.reduce((s, p) => s + p.bet, 0) : 0;
   const humanTurn = game.isHumanTurn() && boardCaughtUp;
@@ -207,8 +219,9 @@ export function CashTable({ startingStack, settings, onHandDone, onRebuy, onLeav
                   <div class="seat-name">
                     {seat.name}
                     {positions[i] && <span class="pos">{positions[i]}</span>}
+                    {seat.joinedHand === game.handNumber && <span class="new-tag">NEW</span>}
                   </div>
-                  <div class="seat-stack">{stack > 0 ? chips(stack) : p?.allIn ? 'All-in' : 'Out'}</div>
+                  <div class="seat-stack">{stack > 0 ? chips(stack) : handOver || !p ? 'Busted' : 'All-in'}</div>
                   {settings.showStyles && seat.profile && <div class="seat-style">{seat.profile.style}</div>}
                 </div>
                 {won ? (
@@ -218,7 +231,7 @@ export function CashTable({ startingStack, settings, onHandDone, onRebuy, onLeav
                     <div class={`seat-action act-${action.toLowerCase().replace(/[^a-z]/g, '')}`}>{action}</div>
                   )
                 )}
-                {show && <div class="seat-hand">{show.description}</div>}
+                {show && !seat.isHuman && <div class={`seat-hand${show.unshown ? ' unshown' : ''}`}>{show.description}</div>}
               </div>
               {p && p.bet > 0 && !handOver && (
                 <div class="bet" style={at(toward(SEAT_POS[i]!, 0.42))}>
@@ -258,6 +271,16 @@ export function CashTable({ startingStack, settings, onHandDone, onRebuy, onLeav
               setShowCoach(false);
               setShowGuide(true);
             }}
+          />
+        )}
+
+        {showReview && handOver && (
+          <HandReview
+            hand={hand!}
+            nameOf={game.nameOf}
+            positions={positionsFor(hand!.players.length, hand!.buttonIndex)}
+            humanId={HUMAN_ID}
+            onClose={() => setShowReview(false)}
           />
         )}
 
@@ -314,6 +337,7 @@ export function CashTable({ startingStack, settings, onHandDone, onRebuy, onLeav
               <div class="table-news">{n}</div>
             ))}
             <div class="buttons">
+              <button class="btn btn-secondary btn-review" onClick={() => setShowReview(true)}>Review</button>
               {game.human.stack > 0 ? (
                 <button class="btn btn-call" onClick={deal}>Deal next hand</button>
               ) : (
@@ -326,7 +350,9 @@ export function CashTable({ startingStack, settings, onHandDone, onRebuy, onLeav
           </div>
         ) : (
           <div class="action-bar waiting">
-            {hand && !hand.isComplete && hand.toActId ? `${game.nameOf(hand.toActId)} is thinking…` : ''}
+            {hand && !hand.isComplete && hand.toActId
+              ? `${me?.folded ? 'You folded · ' : ''}${game.nameOf(hand.toActId)} is thinking…`
+              : ''}
           </div>
         )}
       </footer>
